@@ -29,7 +29,7 @@
       align-items: center;
       position: relative;
       overflow-x: hidden;
-      padding: 40px 16px;
+      padding: 36px 16px;
     }
 
     /* Horní šedá vlna na pozadí */
@@ -38,7 +38,7 @@
       top: 0;
       left: 0;
       width: 100%;
-      height: 52vh;
+      height: 420px;
       z-index: 0;
       pointer-events: none;
     }
@@ -49,69 +49,22 @@
       display: block;
     }
 
-    /* Hlavní středový sloupec */
+    /* Sjednocený středový sloupec pro PC i mobil */
     .stage {
       position: relative;
       z-index: 1;
-      width: 100%;
-      max-width: 360px;
+      width: 320px;
+      max-width: 100%;
       display: flex;
       flex-direction: column;
       align-items: center;
     }
 
-    /* Tlačítko sdílení v pravém horním rohu nad fotkou */
-    .share-row {
-      width: 100%;
-      display: flex;
-      justify-content: flex-end;
-      margin-bottom: 8px;
-    }
-
-    .share-btn {
-      width: 28px;
-      height: 28px;
-      border: 1px solid rgba(0, 0, 0, 0.45);
-      border-radius: 3px;
-      background: rgba(255, 255, 255, 0.15);
-      color: var(--text-color);
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      transition: background-color 0.2s ease, transform 0.15s ease;
-    }
-
-    .share-btn:hover {
-      background: rgba(255, 255, 255, 0.45);
-      transform: translateY(-1px);
-    }
-
-    .share-toast {
-      position: fixed;
-      bottom: 20px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: #222;
-      color: #fff;
-      padding: 8px 14px;
-      border-radius: 8px;
-      font-size: 13px;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.25s ease;
-      z-index: 20;
-    }
-
-    .share-toast.show {
-      opacity: 1;
-    }
-
     /* Fotografie uprostřed */
     .photo-box {
-      width: 100%;
-      max-width: 270px;
-      aspect-ratio: 3 / 4;
+      width: 250px;
+      max-width: 100%;
+      height: 333px;
       background: #e6e5e2;
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
       overflow: hidden;
@@ -128,6 +81,7 @@
     .song-title {
       margin: 20px 0 14px;
       font-size: 16px;
+      line-height: 1.3;
       font-weight: 600;
       letter-spacing: 0.01em;
       text-align: center;
@@ -269,12 +223,11 @@
       accent-color: var(--accent-color);
     }
 
-    @media (max-width: 480px) {
+    /* Jen pro velmi úzké displeje, aby se obsah vešel bez vodorovného posouvání */
+    @media (max-width: 340px) {
       .photo-box {
-        max-width: 240px;
-      }
-      .stage {
-        max-width: 320px;
+        width: 210px;
+        height: 280px;
       }
     }
   </style>
@@ -292,19 +245,6 @@
   </div>
 
   <main class="stage">
-    <!-- Tlačítko sdílení odkazu -->
-    <div class="share-row">
-      <button type="button" class="share-btn" id="shareBtn" title="Sdílet stránku" aria-label="Sdílet stránku">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="18" cy="5" r="3"></circle>
-          <circle cx="6" cy="12" r="3"></circle>
-          <circle cx="18" cy="19" r="3"></circle>
-          <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
-          <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
-        </svg>
-      </button>
-    </div>
-
     <!-- Fotografie ze souborů -->
     <div class="photo-box">
       <img src="fotka.jpg" alt="Můj drahý Lumíre">
@@ -373,8 +313,6 @@
     </section>
   </main>
 
-  <div class="share-toast" id="shareToast">Odkaz zkopírován do schránky</div>
-
   <script>
     const audio = document.getElementById('audio');
     const playBtn = document.getElementById('playBtn');
@@ -389,8 +327,6 @@
     const progress = document.getElementById('progress');
     const currentTimeEl = document.getElementById('currentTime');
     const durationEl = document.getElementById('duration');
-    const shareBtn = document.getElementById('shareBtn');
-    const shareToast = document.getElementById('shareToast');
 
     let isSeeking = false;
 
@@ -484,28 +420,6 @@
         audio.currentTime = (parseFloat(progress.value) / 100) * audio.duration;
       }
       isSeeking = false;
-    });
-
-    function showToast(text) {
-      shareToast.textContent = text;
-      shareToast.classList.add('show');
-      setTimeout(() => shareToast.classList.remove('show'), 2200);
-    }
-
-    shareBtn.addEventListener('click', async () => {
-      const url = window.location.href;
-      if (navigator.share && url.startsWith('http')) {
-        try {
-          await navigator.share({ title: document.title, url });
-          return;
-        } catch (_) {}
-      }
-      if (navigator.clipboard && url.startsWith('http')) {
-        await navigator.clipboard.writeText(url);
-        showToast('Odkaz zkopírován do schránky');
-      } else {
-        showToast('Po zveřejnění na webu zkopíruje odkaz');
-      }
     });
   </script>
 </body>
