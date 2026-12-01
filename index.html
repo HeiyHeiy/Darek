@@ -223,7 +223,56 @@
       accent-color: var(--accent-color);
     }
 
-    /* Jen pro velmi úzké displeje, aby se obsah vešel bez vodorovného posouvání */
+    /* Karaoke okno s textem písně pod přehrávačem */
+    .lyrics-box {
+      width: 100%;
+      height: 155px;
+      margin-top: 16px;
+      padding: 58px 12px;
+      overflow-y: auto;
+      text-align: center;
+      scroll-behavior: smooth;
+      scrollbar-width: none;
+      -webkit-mask-image: linear-gradient(
+        to bottom,
+        transparent 0%,
+        #000 22%,
+        #000 78%,
+        transparent 100%
+      );
+      mask-image: linear-gradient(
+        to bottom,
+        transparent 0%,
+        #000 22%,
+        #000 78%,
+        transparent 100%
+      );
+    }
+
+    .lyrics-box::-webkit-scrollbar {
+      display: none;
+    }
+
+    .lyric-line {
+      margin: 0;
+      padding: 6px 4px;
+      font-size: 14px;
+      line-height: 1.45;
+      color: #8c8c8c;
+      cursor: pointer;
+      transition: color 0.25s ease, transform 0.25s ease;
+    }
+
+    .lyric-line:hover {
+      color: #555555;
+    }
+
+    .lyric-line.active {
+      color: var(--text-color);
+      font-weight: 600;
+      transform: scale(1.04);
+    }
+
     @media (max-width: 340px) {
       .photo-box {
         width: 210px;
@@ -250,7 +299,7 @@
       <img src="fotka.jpg" alt="Můj drahý Lumíre">
     </div>
 
-    <!-- Název skladby (můžete přepsat) -->
+    <!-- Název skladby -->
     <h1 class="song-title">Můj drahý Lumíre</h1>
 
     <!-- Audio přehrávač -->
@@ -311,9 +360,48 @@
         </div>
       </div>
     </section>
+
+    <!-- Synchronizovaný text písně (karaoke) -->
+    <section class="lyrics-box" id="lyricsBox" aria-label="Text písně"></section>
   </main>
 
   <script>
+    /* ============================================================
+       TEXT PÍSNĚ S ČASY (upravitelný seznam)
+       - time: čas v minutách:sekundách ("0:12" nebo "0:12.5")
+       - text: řádek textu, který se v daný čas zvýrazní
+       ============================================================ */
+    const LYRICS = [
+      { time: "0:00", text: "♪ Úvodní melodie ♪" },
+      { time: "0:14", text: "Lumíre, když vzpomínám, jak začal náš čas," },
+      { time: "0:20", text: "byl obyčejný den a přece patřil nám." },
+      { time: "0:26", text: "Pak přišly roky, práce, smích i starost," },
+      { time: "0:32", text: "a já bych znovu zvolila tu cestu k vám." },
+      { time: "0:41", text: "Můj drahý Lumíre, mám tě tolik ráda," },
+      { time: "0:48", text: "s tebou má i všední chvíle pevný řád." }
+      { time: "0:55", text: "Čtyři děti, celý náš svět, naše radost," }
+      { time: "1:00", text: "a za každé společné ráno chci ti děkovat." }
+      { time: "1:09", text: "Čtyři malé kroky běžely naším domem," }
+      { time: "1:16", text: "čtyři hlasy volaly nás, když den už ztich." }
+      { time: "1:22", text: "Někdy jsme byli unavení, to si přiznám," }
+      { time: "1:28", text: "a stejně stačil tvůj úsměv, zase přišel klid." }
+      { time: "1:37", text: "Můj drahý Lumíre, mám tě tolik ráda," }
+      { time: "1:44", text: "s tebou má i všední chvíle pevný řád." }
+      { time: "1:50", text: "Čtyři děti, celý náš svět, naše radost," }
+      { time: "1:56", text: "a za každé společné ráno chci ti děkovat." }
+      { time: "2:05", text: "A když se pletu, že všechno vím," }
+      { time: "2:08", text: "ty se jen usměješ, já začnu znovu." }
+      { time: "2:11", text: "Dnes bych ti řekla, co dávno víš," }
+      { time: "2:15", text: "že doma jsem tam, tam kde jsme spolu." }
+      { time: "2:22", text: "Můj drahý Lumíre, mám tě tolik ráda," }
+      { time: "2:29", text: "s tebou má i všední chvíle pevný řád." }
+      { time: "2:36", text: "Čtyři děti, celý náš svět, naše radost," }
+      { time: "2:42", text: "a ještě dlouho půjdu životem tvůj krok za krokem." }
+      { time: "2:52", text: "Lumíre, děkuju, že jsi právě ty," }
+      { time: "2:58", text: "že náš společný domov držíme spolu." }
+      { time: "3:08", text: "♪ Závěrečná melodie ♪" }
+    ];
+
     const audio = document.getElementById('audio');
     const playBtn = document.getElementById('playBtn');
     const playIcon = document.getElementById('playIcon');
@@ -327,8 +415,60 @@
     const progress = document.getElementById('progress');
     const currentTimeEl = document.getElementById('currentTime');
     const durationEl = document.getElementById('duration');
+    const lyricsBox = document.getElementById('lyricsBox');
 
     let isSeeking = false;
+    let activeLineIndex = -1;
+
+    function parseTimeToSeconds(t) {
+      if (typeof t === 'number') return t;
+      const parts = String(t).trim().split(':');
+      if (parts.length === 2) {
+        return parseInt(parts[0], 10) * 60 + parseFloat(parts[1]);
+      }
+      return parseFloat(t) || 0;
+    }
+
+    const parsedLyrics = LYRICS
+      .map(item => ({ seconds: parseTimeToSeconds(item.time), text: item.text }))
+      .sort((a, b) => a.seconds - b.seconds);
+
+    const lineElements = parsedLyrics.map((item) => {
+      const p = document.createElement('p');
+      p.className = 'lyric-line';
+      p.textContent = item.text;
+      p.addEventListener('click', () => {
+        audio.currentTime = item.seconds;
+        if (audio.paused) audio.play();
+      });
+      lyricsBox.appendChild(p);
+      return p;
+    });
+
+    function syncLyrics(currentSec) {
+      let newIndex = -1;
+      for (let i = 0; i < parsedLyrics.length; i++) {
+        if (currentSec >= parsedLyrics[i].seconds) {
+          newIndex = i;
+        } else {
+          break;
+        }
+      }
+
+      if (newIndex !== activeLineIndex) {
+        if (activeLineIndex >= 0 && lineElements[activeLineIndex]) {
+          lineElements[activeLineIndex].classList.remove('active');
+        }
+        activeLineIndex = newIndex;
+        if (activeLineIndex >= 0 && lineElements[activeLineIndex]) {
+          const activeEl = lineElements[activeLineIndex];
+          activeEl.classList.add('active');
+          const targetScroll =
+            activeEl.offsetTop - lyricsBox.offsetTop - lyricsBox.clientHeight / 2 + activeEl.clientHeight / 2;
+          lyricsBox.scrollTo({ top: Math.max(0, targetScroll), behavior: 'smooth' });
+        }
+      }
+    }
 
     function formatTime(sec) {
       if (!Number.isFinite(sec) || sec < 0) return '0:00';
@@ -354,6 +494,7 @@
       if (audio.duration) {
         updateProgressVisual((audio.currentTime / audio.duration) * 100);
       }
+      syncLyrics(audio.currentTime);
     });
 
     audio.addEventListener('play', () => {
@@ -376,11 +517,13 @@
 
     backBtn.addEventListener('click', () => {
       audio.currentTime = Math.max(0, audio.currentTime - 10);
+      syncLyrics(audio.currentTime);
     });
 
     forwardBtn.addEventListener('click', () => {
       if (audio.duration) {
         audio.currentTime = Math.min(audio.duration, audio.currentTime + 10);
+        syncLyrics(audio.currentTime);
       }
     });
 
@@ -411,13 +554,16 @@
       const val = parseFloat(progress.value);
       updateProgressVisual(val);
       if (audio.duration) {
-        currentTimeEl.textContent = formatTime((val / 100) * audio.duration);
+        const previewSec = (val / 100) * audio.duration;
+        currentTimeEl.textContent = formatTime(previewSec);
+        syncLyrics(previewSec);
       }
     });
 
     progress.addEventListener('change', () => {
       if (audio.duration) {
         audio.currentTime = (parseFloat(progress.value) / 100) * audio.duration;
+        syncLyrics(audio.currentTime);
       }
       isSeeking = false;
     });
